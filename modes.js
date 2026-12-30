@@ -11,7 +11,7 @@ const PI = Math.PI, hyp = Math.hypot, clamp = (x, a, b) => Math.max(a, Math.min(
 const LIST = [
   { id: 'ffa', n: 'Jeder gegen jeden', d: 'Jeder ballert auf jeden, die meisten Punkte gewinnen', k: 'Jeder ballert auf jeden', len: 240, ult: 55, regen: 14, go: 'Jeder gegen jeden!' },
   { id: 'gun', n: 'Gun Game', d: 'Jeder K.O. bringt die nächste Waffe, wer alle 8 schafft, gewinnt', k: 'Jeder K.O. bringt die nächste Waffe', len: 240, ult: 55, regen: 14, go: 'Gun Game!' },
-  { id: 'ctf', n: 'Capture the Flag', d: 'Rot gegen Blau: klaut die Käseflagge, 3 Punkte gewinnen', k: 'Rot gegen Blau um die Käseflagge', len: 240, ult: 55, regen: 14, go: 'Holt die Flagge!' },
+  { id: 'ctf', n: 'Capture the Flag', d: 'Rot gegen Blau: klaut die Käseflagge, 3 Flaggen gewinnen', k: 'Rot gegen Blau um die Käseflagge', len: 240, ult: 55, regen: 14, go: 'Holt die Flagge!' },
   { id: 'br', n: 'Battle Royale', d: 'Ein Leben, die Zone wird kleiner, der Letzte gewinnt', k: 'Ein Leben, der Letzte gewinnt', len: 180, ult: 130, regen: 0, go: 'Battle Royale!' }
 ];
 // dmg per pellet · rate/rel in seconds · mag 0 = endless · range in metres · spread in rad · v = speed of the projectile
@@ -31,6 +31,8 @@ const LADDER = [0, 1, 2, 3, 4, 5, 6, 7], MELEE = 7;
 const RAR = [{ n: '', c: '#e8e4ee', h: 0xcfd3dc, k: 1 }, { n: 'Selten', c: '#7cc4ff', h: 0x3f9dff, k: 1.15 }, { n: 'Episch', c: '#d59bff', h: 0xb04dff, k: 1.3 }, { n: 'Legendär', c: '#ffd23c', h: 0xffb400, k: 1.5 }];
 const TEAM = [{ n: 'Rot', c: '#ff5648', h: 0xff3b30, d: 'roten' }, { n: 'Blau', c: '#5aa8ff', h: 0x2f86ff, d: 'blauen' }];
 const CAPS = 3, BACK = 20, LATE = 12;
+// Capture the Flag, own points (1 = 10 on the scoreboard): per second carrying the flag, for bringing it home
+const HOLD = .5, CAPP = 10;
 // Battle Royale zone: [starts moving, stands still again, radius then, damage per second while outside]
 const ZONE = [[24, 50, 92, 3], [66, 86, 48, 5], [100, 118, 23, 8], [130, 144, 9, 13], [152, 168, 0, 20]];
 const rng = s => { s = s >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
@@ -74,7 +76,7 @@ window.MODES = function(G){
     const own = mine() === k;
     if (kind === 'take') { if (e === G.me) G.big('Du hast die Flagge!', 1300); else G.toast(own ? nm(e) + ' klaut eure Flagge!' : nm(e) + ' hat die ' + (k ? 'blaue' : 'rote') + ' Flagge!'); G.snd(own ? 'recordScratch' : 'ding'); }
     else if (kind === 'drop') G.toast('Die ' + (k ? 'blaue' : 'rote') + ' Flagge liegt am Boden'); else if (kind === 'back') { G.toast('Die ' + (k ? 'blaue' : 'rote') + ' Flagge ist wieder daheim'); if (own) G.snd('ding'); }
-    else { if (e && e.local) e.pts += 20; G.big('Punkt für ' + TEAM[1 - k].n + '!', 1600); G.snd(own ? 'trapSnap' : 'cheer'); }
+    else { if (e && e.local) { e.pts += CAPP; if (e === G.me) G.toast('Flagge erobert! +' + CAPP * 10); } G.big('Punkt für ' + TEAM[1 - k].n + '!', 1600); G.snd(own ? 'trapSnap' : 'cheer'); }
   }
   function teams(){
     // everybody works this out alike from the lobby list at the start; after that the host's version counts
@@ -93,6 +95,8 @@ window.MODES = function(G){
     const old = F.f.map(f => ({ s: f.s, c: f.c })), os = F.s.slice(); F.s = [n(d[1], 0, 9) | 0, n(d[2], 0, 9) | 0];
     for (const k of [0, 1]) { const o = 3 + k * 5, f = F.f[k]; f.s = n(d[o], 0, 2) | 0; f.x = n(d[o + 1], -150, 150); f.z = n(d[o + 2], -150, 150); f.c = n(d[o + 3], 0, 9) | 0; f.t = n(d[o + 4], 0, BACK); if (!fresh) { if (F.s[1 - k] > os[1 - k]) flagEvent('cap', k, byC(old[k].c)); else if (f.s !== old[k].s) flagEvent(['back', 'take', 'drop'][f.s], k, byC(f.c)); } } fresh = false;
   }
+  // the phone that runs the carrier counts the seconds, like all its other points
+  function hold(dt){ ents.forEach(e => { if (!e.local) return; if (!carries(e) || G.dead(e)) { e.hold = 0; return; } const o = Math.floor(e.hold || 0); e.hold = (e.hold || 0) + dt; e.pts += (Math.floor(e.hold) - o) * HOLD; }); }
   let fresh = true; const packF = () => is('ctf') ? [F.t.join(''), ...F.s, ...F.f.flatMap(f => [f.s, +f.x.toFixed(1), +f.z.toFixed(1), f.c, Math.ceil(f.t)])] : null;
   const carries = e => is('ctf') && F.f.some(f => f.s === 1 && f.c === e.ci);
   const flagAt = k => { const f = F.f[k], e = f.s === 1 ? byC(f.c) : null, B = base(k); return e ? [e.x, e.z] : f.s ? [f.x, f.z] : [B[0], B[1]]; };
@@ -166,10 +170,10 @@ window.MODES = function(G){
   }
 
   // ---------- frame, start of a round, texts ----------
-  function reset(){ F.t.fill(2); F.s = [0, 0]; F.f.forEach(f => { f.s = 0; f.t = 0; }); fresh = true; most = lone = gasT = 0; offer = null; if (is('ctf')) teams(); }
+  function reset(){ F.t.fill(2); F.s = [0, 0]; F.f.forEach(f => { f.s = 0; f.t = 0; }); fresh = true; ents.forEach(e => { e.hold = 0; }); most = lone = gasT = 0; offer = null; if (is('ctf')) teams(); }
   let was = '';
   function step(dt){
-    if (is('ctf') && G.state === 'play') { if (G.host) teams(); if (G.host && G.live()) flagsHost(dt); else F.f.forEach(f => { if (f.s === 2) f.t = Math.max(0, f.t - dt); }); const now = F.t.join(''); if (now !== was) { was = now; ents.forEach(e => { if (e.local && e.tmS !== team(e) && team(e) < 2 && !G.dead(e)) G.revive(e); }); } }
+    if (is('ctf') && G.state === 'play') { if (G.host) teams(); if (G.host && G.live()) flagsHost(dt); else F.f.forEach(f => { if (f.s === 2) f.t = Math.max(0, f.t - dt); }); if (G.live()) hold(dt); const now = F.t.join(''); if (now !== was) { was = now; ents.forEach(e => { if (e.local && e.tmS !== team(e) && team(e) < 2 && !G.dead(e)) G.revive(e); }); } }
     if (is('br')) stepBR(dt); if (is('gun') && G.host && G.live()) gunHost(); drawFlags(); drawWall(); stepLoot(dt);
   }
   const hide = () => { if (flagO) [...flagO, ...ringO].forEach(o => o.visible = false); if (wall) wall.visible = false; if (beams) beams.visible = false; loot.forEach(l => { if (l.o) scene.remove(l.o); }); loot = []; lootR = 0; };
@@ -178,7 +182,7 @@ window.MODES = function(G){
   // small line under the clock: [text, warning]
   function line(){
     const me = G.me; if (is('gun')) return ['Stufe ' + Math.min(me.lv + 1, LADDER.length) + '/' + LADDER.length, 0];
-    if (is('ctf')) { const t = mine(); if (t > 1) return ['', 0]; if (carries(me)) return ['Bring die Flagge heim!', 1]; const o = F.f[t], e = F.f[1 - t]; return [o.s === 1 ? 'Eure Flagge ist weg!' : o.s === 2 ? 'Eure Flagge liegt am Boden (' + Math.ceil(o.t) + ')' : e.s === 1 ? 'Ihr habt die Flagge!' : 'Du bist Team ' + TEAM[t].n, o.s === 1]; }
+    if (is('ctf')) { const t = mine(); if (t > 1) return ['', 0]; if (carries(me)) return ['Bring die Flagge heim! +' + Math.floor(me.hold || 0) * HOLD * 10, 1]; const o = F.f[t], e = F.f[1 - t]; return [o.s === 1 ? 'Eure Flagge ist weg!' : o.s === 2 ? 'Eure Flagge liegt am Boden (' + Math.ceil(o.t) + ')' : e.s === 1 ? 'Ihr habt die Flagge!' : 'Du bist Team ' + TEAM[t].n, o.s === 1]; }
     if (is('br')) { const z = zone(), n = alive().length, out = !G.dead(me) && !(me.fall > 0) && outside(me, z); return [out ? 'Raus hier, ab in die Zone!' : 'Noch ' + n + ' übrig · ' + (z.r <= 0 ? 'Zone ist zu' : z.move ? 'Zone schrumpft' : 'Zone in ' + Math.ceil(z.left) + ' s'), out]; }
     return ['', 0];
   }
