@@ -136,7 +136,7 @@ function merge(w){
 function hurt(v, by, d, dx, dz, w, why){
   if (!v || !v.local || v.dead > 0 || v.shield > 0 || v.fall > 0 || v.leap > 0 || timeLeft() <= 0 || !(d > 0)) return; const o = ents.get(by); if (o && o !== v && !M.foe(o, v)) return; stopEmote(v); if (v.arm > 0 && why !== 'zone') { const a = Math.min(v.arm, d); v.arm -= a; d -= a; } v.hp -= d; v.hurtT = clock; if (dx) { v.kx += dx; v.kz += dz; }
   if (v === me) { shake = Math.max(shake, .12 + d * .006); const q = $('hurt'); q.style.opacity = clamp(.35 + d / 90, 0, 1); clearTimeout(hurt.t); hurt.t = setTimeout(() => q.style.opacity = 0, 130); blip(240, 120, .09, .22, 'sawtooth'); }
-  if (v.hp > 0) return; const br = M.is('br'), n = br ? M.alive().length : 0; v.hp = 0; v.dead = br ? 1e9 : 3.2; v.deaths++; v.boost = v.dance = v.arm = 0; if (br) v.lv = clamp(Math.round(since() * 10), 2, 9999); const c = by && by !== v.id && by.length < 60 ? by : ''; if (c) { v.k[c] = (v.k[c] || 0) + 1; if (w === undefined) v.ku[c] = (v.ku[c] || 0) + 1; }
+  if (v.hp > 0) return; const br = M.is('br'), n = br ? M.alive().length : 0; v.hp = 0; v.dead = br ? 1e9 : M.is('ctf') ? 10 : 3.2; v.deaths++; v.boost = v.dance = v.arm = 0; if (br) v.lv = clamp(Math.round(since() * 10), 2, 9999); const c = by && by !== v.id && by.length < 60 ? by : ''; if (c) { v.k[c] = (v.k[c] || 0) + 1; if (w === undefined) v.ku[c] = (v.ku[c] || 0) + 1; }
   if (M.is('gun') && v.lv > 0 && (w === M.MELEE || !c)) M.level(v, -1); poof(v); M.fallen(v, v.x, v.z); feed(c, v); if (c) reward(c, w !== undefined);
   if (v === me) { firing = false; closeAll(); koAt = clock; $('koBy').textContent = why === 'zone' ? 'Die Zone hat dich erwischt' : o && c ? CH[o.ci].n + ' hat dich erwischt' : 'Selber schuld'; $('koC').textContent = br ? 'Platz ' + n + ' von ' + M.parts().length : ''; $('ko').classList.add('on'); snd('trapSnap'); if (br) spec = o && c ? o.id : ''; }
 }
@@ -346,7 +346,7 @@ function net(){
   if (room && performance.now() - sent > 60) { sent = performance.now(); const bots = [], G = me ? Object.entries(ghosts).slice(-12).map(([i, k]) => [i, Object.entries(k)]) : []; if (host) ents.forEach(e => { if (e.bot) bots.push([e.ci, pack(e)]); }); room.presence({ v: VER, g: code, j: joinT, t: ++tickN, c: myC, e: pack(me), w: packW(W.r), h: outHits, b: host ? bots : null, f: host ? M.packF() : null, o: G.length ? G : null, q: late || null }).catch(() => {}); }
 }
 // the last host left: go on with its bots exactly where they were
-function takeOver(e){ e.local = true; e.a[0] = Math.max(e.a[0], e.seen || 0); e.dead = e.flags & 1 ? (M.is('br') ? 1e9 : 1.5) : 0; e.fall = e.flags & 128 ? 1 : 0; e.leap = 0; if (!e.fall && e.y > 0) { e.y = 0; const p = town.nearest(e.x, e.z); e.x = p[0]; e.z = p[1]; } e.ammo = M.WP[e.wp % 10].mag; e.flow = null; e.fk = ''; e.buf.length = 0; }
+function takeOver(e){ e.local = true; e.a[0] = Math.max(e.a[0], e.seen || 0); e.dead = e.flags & 1 ? (M.is('br') ? 1e9 : M.is('ctf') ? 5 : 1.5) : 0; e.fall = e.flags & 128 ? 1 : 0; e.leap = 0; if (!e.fall && e.y > 0) { e.y = 0; const p = town.nearest(e.x, e.z); e.x = p[0]; e.z = p[1]; } e.ammo = M.WP[e.wp % 10].mag; e.flow = null; e.fk = ''; e.buf.length = 0; }
 
 // ---------- emotes (moves and sounds come from emotes.js) ----------
 let emK = 0, emSnd = null; const oldEmotes = T.EMOTES.map((n, id) => ({ id, n, loop: true, len: 4 })), emotes = () => window.EMOTES ? EMOTES.list : oldEmotes;
