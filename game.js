@@ -3,7 +3,7 @@
 //  - The shooter decides hits and publishes them in a short list h: [seq, shooter, victim, damage, weapon]; the victim's phone applies them.
 //  - Each victim keeps its own tally k {killer: count} (and ku: how many of those were ultis). A player's K.O.s are the sum over all tallies,
 //    so every phone shows the same score. The killer's phone sees its count go up and moves on in the Gun Game (lv).
-//  - Tallies of people who left are kept per person in ghosts; the host publishes them as o, so late joiners see the same score.
+//  - Tallies of people who left are kept per person in ghosts; every phone that has some publishes them as o, so people who join or come back see the same score.
 //  - w: [round start r, bots, version v of the lobby setting, mode, round end e, winner]. The earliest running round with the same code wins.
 //    Bots and mode are the lobby setting, the highest v counts; a running round keeps its mode. e and winner are only ever set by the host.
 //  - Lobby: everyone with the same code waits in it; whoever has been there longest may start. A running round pulls newcomers straight in.
@@ -68,7 +68,7 @@ function newEnt(id, ci, local){
   e.sh = new THREE.Mesh(blobGeo, blobMat); e.sh.rotation.x = -PI / 2; e.g.add(e.sh);
   if (id !== myPeer) { nameTag(e, '#fff'); const bar = (c, w, h, z) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, fog: false })); s.center.set(0, .5); s.scale.set(w, h, 1); s.renderOrder = z; return s; }; e.b0 = bar(0x1a1420, 1.26, .2, 21); e.b1 = bar(0xff4a3d, 1.18, .12, 22); e.bars = new THREE.Group(); e.bars.add(e.b0, e.b1); e.bars.position.y = 2.38; e.g.add(e.bars); }
   const bub = new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe21f, transparent: true, opacity: .26, depthWrite: false })); bub.position.y = .95; bub.visible = false; e.g.add(bub); e.bub = bub;
-  ents.set(id, e); return e;
+  e.born = clock; ents.set(id, e); return e;
 }
 function nameTag(e, c){ if (e.tag) { e.g.remove(e.tag); e.tag.material.map.dispose(); e.tag.material.dispose(); } const t = e.tag = textSprite(CH[e.ci].n, .5, { color: c }); t.position.y = 2.75; e.g.add(t); }
 // team colours: name, health bar and a ring on the ground
@@ -264,7 +264,7 @@ function unpack(e, d){
   if (!Array.isArray(d)) return; const b = [clock, num(d[0], -150, 150), num(d[1], -150, 150), num(d[2], -7, 7), num(d[5], 0, 60)], l = e.buf[e.buf.length - 1], f = num(d[3], 0, 255) | 0;
   const wp = num(d[13], 0, 39) | 0, dying = f & 1 && !(e.flags & 1) && e.n; if (dying) M.fallen(e, b[1], b[2]); e.wp = wp % 10 < M.WP.length ? wp : 0; e.lv = num(d[14], 0, 9999) | 0; e.arm = num(d[15], 0, 100); if (dying) poof(e); e.flags = f; e.hp = num(d[4], 0, 100); e.pitch = num(d[9], -1.5, 1.5); e.pts = num(d[11], 0, 999); e.buf.push(b); if (e.buf.length > 6) e.buf.shift(); if (!l || hyp(l[1] - b[1], l[2] - b[2]) > 9) { e.x = b[1]; e.z = b[2]; e.ry = b[3]; e.buf = [b]; }
   if (Array.isArray(d[10])) { const k = {}, u = {}; d[10].slice(0, 14).forEach(q => { if (Array.isArray(q) && typeof q[0] === 'string') { const i = q[0].slice(0, 60); k[i] = num(q[1], 0, 999); u[i] = num(q[2], 0, 999); } });
-    if (e.n) for (const i in k) { const n = k[i] - (e.k[i] || 0); if (n > 0) { feed(i, e); reward(i, n > u[i] - (e.ku[i] || 0)); } } e.k = k; e.ku = u; const G = ghosts[e.id]; if (G && Object.keys(G).every(i => (k[i] || 0) >= G[i])) delete ghosts[e.id]; } // back again with the same tally
+    if (e.n) for (const i in k) { const n = k[i] - (e.k[i] || 0); if (n > 0) { feed(i, e); reward(i, n > u[i] - (e.ku[i] || 0)); } } e.k = k; e.ku = u; const G = ghosts[e.id]; if (!e.n && G && Object.keys(G).every(i => (k[i] || 0) >= G[i])) delete ghosts[e.id]; } // back again with the same tally
   if (Array.isArray(d[12])) d[12].slice(0, 4).forEach(q => taken.add(num(q, 0, 1e6)));
   const sh = num(d[8], 0, 1e7); if (e.n && !(f & 1)) for (let i = 0, c = Math.min(2, sh - e.shots); i < c; i++) ghostShot(e); e.shots = sh;
   if (Array.isArray(d[6])) { const q = num(d[6][0], 0, 1e6); if (e.seen === undefined) e.seen = q; if (q > e.seen) { e.seen = q; ability(e, d[6]); } }
@@ -288,8 +288,7 @@ function net(){
   if (hadPeers && !peersIn.length) late = 1; hadPeers = peersIn.length; const ids = peersIn.map(p => p.id), fit = [...(late ? [] : [myPeer]), ...peersIn.filter(p => !p.d.q).map(p => p.id)].sort(), low = fit[0] || [myPeer, ...ids].sort()[0], hostP = peersIn.find(p => p.id === low); host = low === myPeer;
   if (hostP && hostP.fresh && Array.isArray(hostP.d.w) && +hostP.d.w[0] === W.r) { W.e = num(hostP.d.w[4], 0, 1e15); W.win = String(hostP.d.w[5] || '').slice(0, 60); M.readF(hostP.d.f); }
   ents.forEach((e, id) => { if (e !== me && !e.bot && !ids.includes(id)) { if (state === 'play') toast(CH[e.ci].n + ' ist raus'); dropEnt(id); } });
-  if (hostP && hostP.fresh && Array.isArray(hostP.d.o)) for (const q of hostP.d.o.slice(0, 12)) if (Array.isArray(q) && typeof q[0] === 'string' && !ghosts[q[0]] && !ents.has(q[0]) && !ids.includes(q[0]) && q[0] !== myPeer && Array.isArray(q[1])) ghosts[q[0].slice(0, 60)] = Object.fromEntries(q[1].slice(0, 14).filter(Array.isArray).map(x => [String(x[0]).slice(0, 60), num(x[1], 0, 999)]));
-  for (const p of peersIn) { let e = ents.get(p.id); if (e && e.ci !== p.c) { dropEnt(p.id); e = null; } if (!e) { e = newEnt(p.id, p.c, false); if (state === 'play' && since() > 5) toast(CH[p.c].n + ' ist dabei!'); } if (p.fresh) { unpack(e, p.d.e); if (Array.isArray(p.d.h)) { const L = p.d.h.slice(0, 16), top = Math.max(0, ...L.map(q => num(q && q[0], 0, 1e9))), old = seenHit.get(p.id); if (old !== undefined) for (const q of L) if (Array.isArray(q) && q[0] > old) hurt(ents.get(String(q[2])), String(q[1]).slice(0, 60), num(q[3], 0, 160), 0, 0, num(q[4], 0, M.WP.length - 1) | 0); seenHit.set(p.id, Math.max(top, old || 0)); } } }
+  for (const p of peersIn) { let e = ents.get(p.id); if (e && e.ci !== p.c && clock - e.born > 1.5) { dropEnt(p.id); e = null; } if (!e) { e = newEnt(p.id, p.c, false); if (state === 'play' && since() > 5) toast(CH[p.c].n + ' ist dabei!'); } if (p.fresh) { unpack(e, p.d.e); if (Array.isArray(p.d.o) && Array.isArray(p.d.w) && p.d.w[0] === W.r) for (const q of p.d.o.slice(0, 12)) if (Array.isArray(q) && typeof q[0] === 'string' && Array.isArray(q[1]) && !ghosts[q[0]] && (q[0] === myPeer ? me && q[1].some(x => Array.isArray(x) && num(x[1], 0, 999) > (me.k[x[0]] || 0)) : !ents.has(q[0]) && !ids.includes(q[0]))) ghosts[q[0].slice(0, 60)] = Object.fromEntries(q[1].slice(0, 14).filter(Array.isArray).map(x => [String(x[0]).slice(0, 60), num(x[1], 0, 999)])); if (Array.isArray(p.d.h)) { const L = p.d.h.slice(0, 16), top = Math.max(0, ...L.map(q => num(q && q[0], 0, 1e9))), old = seenHit.get(p.id); if (old !== undefined) for (const q of L) if (Array.isArray(q) && q[0] > old) hurt(ents.get(String(q[2])), String(q[1]).slice(0, 60), num(q[3], 0, 160), 0, 0, num(q[4], 0, M.WP.length - 1) | 0); seenHit.set(p.id, Math.max(top, old || 0)); } } }
   if (host) {
     const used = new Set([myC, ...inCode.map(p => p.c)]), want = Math.min(W.bots, 10 - used.size), have = [];
     ents.forEach(e => { if (e.bot) { if (used.has(e.ci) || (have.length >= want && !br12())) dropEnt(e.id); else { if (!e.local) takeOver(e); have.push(e.ci); } } });
@@ -297,7 +296,7 @@ function net(){
   } else if (hostP && hostP.fresh && Array.isArray(hostP.d.b)) {
     const ok = new Set(); for (const b of hostP.d.b.slice(0, MAXB)) { if (!Array.isArray(b)) continue; const c = num(b[0], 0, 9) | 0, id = 'b~' + c; ok.add(id); const e = ents.get(id) || newEnt(id, c, false); if (e.local) { e.flags = flagsOf(e); e.local = false; e.seen = undefined; e.n = 0; e.buf.length = 0; } unpack(e, b[1]); } ents.forEach((e, id) => { if (e.bot && !ok.has(id)) dropEnt(id); });
   }
-  if (room && performance.now() - sent > 60) { sent = performance.now(); const bots = [], G = host ? Object.entries(ghosts).slice(0, 12).map(([i, k]) => [i, Object.entries(k)]) : []; if (host) ents.forEach(e => { if (e.bot) bots.push([e.ci, pack(e)]); }); room.presence({ v: VER, g: code, j: joinT, t: ++tickN, c: myC, e: pack(me), w: packW(W.r), h: outHits, b: host ? bots : null, f: host ? M.packF() : null, o: G.length ? G : null, q: late || null }).catch(() => {}); }
+  if (room && performance.now() - sent > 60) { sent = performance.now(); const bots = [], G = me ? Object.entries(ghosts).slice(-12).map(([i, k]) => [i, Object.entries(k)]) : []; if (host) ents.forEach(e => { if (e.bot) bots.push([e.ci, pack(e)]); }); room.presence({ v: VER, g: code, j: joinT, t: ++tickN, c: myC, e: pack(me), w: packW(W.r), h: outHits, b: host ? bots : null, f: host ? M.packF() : null, o: G.length ? G : null, q: late || null }).catch(() => {}); }
 }
 // the last host left: go on with its bots exactly where they were
 function takeOver(e){ e.local = true; e.a[0] = Math.max(e.a[0], e.seen || 0); e.dead = e.flags & 1 ? (M.is('br') ? 1e9 : 1.5) : 0; e.fall = e.flags & 128 ? 1 : 0; e.leap = 0; if (!e.fall && e.y > 0) { e.y = 0; const p = town.nearest(e.x, e.z); e.x = p[0]; e.z = p[1]; } e.ammo = M.WP[e.wp % 10].mag; e.flow = null; e.fk = ''; e.buf.length = 0; }
@@ -430,13 +429,13 @@ function openLobby(c, first){
 }
 const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); } while (all.some(p => p.g === c)); return c; };
 async function create(){
-  if (state !== 'menu' || inLobby || busy) return; unlock(); readRoom(); const c = newCode();
-  if (web) { busy = true; msg('Lobby wird geöffnet …'); try { room = await web.open(c, true); online = true; } catch (e) { msg('Keine Verbindung. Versuch es noch mal.'); return; } finally { busy = false; } }
+  if (state !== 'menu' || inLobby || busy) return; unlock(); readRoom(); let c = newCode();
+  if (web) { busy = true; msg('Lobby wird geöffnet …'); try { try { room = await web.open(c, true); } catch (e) { if (!e || e.message !== 'busy') throw e; c = newCode(); room = await web.open(c, true); } online = true; } catch (e) { msg('Keine Verbindung. Versuch es noch mal.'); return; } finally { busy = false; } }
   else if (!online) { msg(offText()); return; } openLobby(c, true);
 }
 async function join(c){
   if (state !== 'menu' || inLobby || busy) return; unlock(); c = String(c).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (c.length < 4) { msg('Der Code hat 4 Buchstaben.'); return; }
-  if (web) { busy = true; msg('Verbinde mit ' + c + ' …'); try { room = await web.open(c, false); online = true; } catch (e) { msg(e && e.message === 'none' ? 'Keine Lobby mit dem Code ' + c + '.' : 'Keine Verbindung. Versuch es noch mal.'); return; } finally { busy = false; } }
+  if (web) { busy = true; msg('Verbinde mit ' + c + ' …'); try { room = await web.open(c, false); online = true; } catch (e) { msg(e && e.message === 'none' ? 'Keine Lobby mit dem Code ' + c + '.' : 'Keine Verbindung. Der Ersteller muss das Spiel offen haben, dann noch mal versuchen.'); return; } finally { busy = false; } }
   else { if (!online) { msg(offText()); return; } readRoom(); if (!all.some(p => p.g === c)) { msg('Keine Lobby mit dem Code ' + c + '.'); return; } }
   pad(false); openLobby(c, false);
 }
