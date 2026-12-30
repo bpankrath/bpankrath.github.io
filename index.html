@@ -86,8 +86,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:2
 #bFire{right:calc(var(--r) + 26px);bottom:calc(var(--b) + 26px);width:112px;height:112px;background:var(--y);font-size:28px}
 #bUlt{right:calc(var(--r) + 116px);bottom:calc(var(--b) + 118px);width:86px;height:86px;background:#ff5fae;font-size:16px;padding:4px 6px 0}#ultN{position:relative;z-index:2;color:#fff;font-size:15px}#bUlt.rdy #ultN{color:var(--ink)}#bUlt.rdy{animation:rdy .7s infinite alternate}@keyframes rdy{to{box-shadow:0 0 0 7px #ffe21f;transform:scale(1.08)}}
 #bDash{right:calc(var(--r) + 152px);bottom:calc(var(--b) + 26px);width:76px;height:76px;font-size:20px}
+#bJump{right:calc(var(--r) + 28px);bottom:calc(var(--b) + 146px);width:68px;height:68px;font-size:17px;background:#7be08a}
 #bRel{right:calc(var(--r) + 212px);bottom:calc(var(--b) + 106px);width:64px;height:64px;font-size:17px;border-width:4px!important;padding:4px 0 0}#bRel.low{background:#ff8a3c;animation:rdy .6s infinite alternate}
-#bEm{right:calc(var(--r) + 30px);bottom:calc(var(--b) + 150px);width:60px;height:60px;font-size:15px;border-width:4px!important}
+#bEm{right:calc(var(--r) + 216px);bottom:calc(var(--b) + 178px);width:58px;height:58px;font-size:15px;border-width:4px!important}
 #hp{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 10px);width:min(210px,27cqw);text-align:center}#hpB{height:24px;border:4px solid var(--ink);border-radius:12px;background:#1a1236c4;overflow:hidden}#hpF{height:100%;width:100%}#arB{height:12px;margin-bottom:-4px;border:4px solid var(--ink);border-bottom:0;border-radius:9px 9px 0 0;background:#1a1236c4;overflow:hidden}#arF{height:100%;background:#35e0d0}#hpN{position:absolute;left:12px;top:0;font-size:19px;line-height:25px}#ammoL{font-size:16px;line-height:1.1;margin:0 -30px 3px;white-space:nowrap}#ammo{padding-left:8px}
 #swap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 68px);min-height:46px;border-radius:13px;font-size:18px;padding:3px 16px 0;white-space:nowrap}
 #spec{position:absolute;left:0;right:0;bottom:calc(var(--b) + 12px);display:flex;gap:12px;justify-content:center;align-items:center;font-size:21px}#spec button{width:54px;height:48px;border-radius:14px;font-size:22px;padding-top:3px}#spec small{display:block;font-size:14px}#spec div{min-width:150px;text-align:center}.spec #hp,.spec .act,.spec #cross,.spec #stick{display:none!important}
@@ -97,12 +98,12 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:2
 #toast{position:absolute;left:0;right:0;bottom:calc(var(--b) + 118px);text-align:center;font-size:21px;opacity:0;transition:opacity .2s;padding:0 32%}#toast.show{opacity:1}#wait{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:20px;padding:0 60px}
 #hack{position:absolute;inset:0;width:100%;height:100%;display:none;image-rendering:pixelated;pointer-events:none}
 #hurt{position:absolute;inset:0;opacity:0;transition:opacity .25s;box-shadow:inset 0 0 90px 30px #ff2a1a}
-@media (pointer:fine){#bFire,#bDash,#bEm,#bRel{display:none}#bUlt{right:20px;bottom:20px}}
+@media (pointer:fine){#bFire,#bDash,#bJump,#bEm,#bRel{display:none}#bUlt{right:20px;bottom:20px}}
 </style>
 <div id="hud" class="scr">
   <canvas id="hack" width="64" height="30"></canvas><div id="hurt"></div><div id="mid"><div><span id="sR">0</span><span id="time" class="ink">4:00</span><span id="sB">0</span></div><span id="line" class="ink"></span></div><div id="left"><div id="board"></div><div id="feed"></div></div><canvas id="map" width="192" height="192" role="button" aria-label="Große Karte öffnen"></canvas><div id="net"></div><button id="opt">Menü</button>
   <div id="cross"></div><div id="wait" class="ink"></div><div id="hp"><div id="ammoL" class="ink"><span id="gunN"></span><span id="ammo"></span></div><div id="arB" hidden><div id="arF"></div></div><div style="position:relative"><div id="hpB"><div id="hpF"></div></div><span id="hpN" class="ink"></span></div></div>
-  <div id="stick"><i></i></div><button id="bEm" class="act">Emote</button><button id="bUlt" class="act"><span id="ultN"></span></button><button id="bDash" class="act">Dash</button><button id="bRel" class="act" aria-label="Nachladen">Laden</button><button id="bFire" class="act">Feuer</button>
+  <div id="stick"><i></i></div><button id="bEm" class="act">Emote</button><button id="bUlt" class="act"><span id="ultN"></span></button><button id="bDash" class="act">Dash</button><button id="bJump" class="act">Sprung</button><button id="bRel" class="act" aria-label="Nachladen">Laden</button><button id="bFire" class="act">Feuer</button>
   <button id="swap" hidden></button><div id="spec" hidden><button id="spP" aria-label="Vorheriger">&#9664;</button><div class="ink"><small>Du schaust zu:</small><span id="spN"></span></div><button id="spX" aria-label="Nächster">&#9654;</button></div>
   <div id="big" class="ink"></div><div id="toast" class="ink"></div>
 </div>
@@ -122,6 +123,6 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:2
 <script>window.CHARACTERS={};window.STAGE=[-27.5,-18.5];</script>
 <script src="toon.js?v=c02fbbd4"></script>
 <script src="chars/babys.js?v=bbbbcf9b"></script><script src="chars/sm.js?v=8c2079bc"></script><script src="chars/globulus.js?v=43a2418c"></script><script src="chars/mausblair.js?v=bd21ac64"></script><script src="chars/hofmaus.js?v=18cff677"></script><script src="chars/benjio.js?v=e9ec03c5"></script><script src="chars/maustheo.js?v=86c9854d"></script><script src="chars/las.js?v=0b69b5b1"></script><script src="chars/sadrick.js?v=3e49150f"></script><script src="chars/paularendt.js?v=6d8743ab"></script>
-<script src="sound.js?v=ee1debdb"></script><script src="skin.js?v=e8a72fc8"></script><script src="burgplatz.js?v=bfb7b4cd"></script><script src="town.js?v=ef411aaa"></script><script src="emotes.js?v=dde41bfe"></script><script src="bigmap.js?v=44c7fe85"></script><script src="modes.js?v=be962c2f"></script><script src="p2p.js?v=39888d10"></script><script src="game.js?v=995beaad"></script><script src="extra.js?v=6545fb7c"></script><script src="full.js?v=e4a55604"></script>
+<script src="sound.js?v=ee1debdb"></script><script src="skin.js?v=e8a72fc8"></script><script src="burgplatz.js?v=bfb7b4cd"></script><script src="town.js?v=ef411aaa"></script><script src="emotes.js?v=dde41bfe"></script><script src="bigmap.js?v=44c7fe85"></script><script src="modes.js?v=be962c2f"></script><script src="p2p.js?v=39888d10"></script><script src="game.js?v=4e04f1d2"></script><script src="extra.js?v=6545fb7c"></script><script src="full.js?v=e4a55604"></script>
 </body>
 </html>
